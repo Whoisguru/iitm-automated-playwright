@@ -1,0 +1,11 @@
+{
+  "name": "tds-playwright-qa",
+  "version": "1.0.0",
+  "description": "DataDash automated QA with Playwright",
+  "scripts": {
+    "scrape": "node scrape.js"
+  },
+  "dependencies": {
+    "playwright": "^1.40.0"
+  }
+}
