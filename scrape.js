@@ -1,43 +1,52 @@
 // scrape.js - Playwright script to scrape tables from seed pages and sum all numbers
 const { chromium } = require('playwright');
 
-const BASE_URL = 'https://exam.sanand0.workers.dev/tds2025-01-ga4';
 const SEEDS = [50, 51, 52, 53, 54, 55, 56, 57, 58, 59];
+const BASE_URL = 'https://sanand0.github.io/tdsdata/js_table/';
 
 async function scrapePageSum(page, seed) {
   const url = `${BASE_URL}?seed=${seed}`;
-  console.log(`Visiting: ${url}`);
-  
-  await page.goto(url, { waitUntil: 'networkidle' });
+  console.log(`\nVisiting: ${url}`);
 
-  // Extract all numbers from all table cells
-  const numbers = await page.$$eval('table td, table th', cells =>
-    cells
-      .map(cell => cell.innerText.trim())
-      .filter(text => /^-?\d+(\.\d+)?$/.test(text))
-      .map(Number)
-  );
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForTimeout(2000);
+  } catch (e) {
+    console.error(`  ERROR navigating to seed ${seed}: ${e.message}`);
+    return 0;
+  }
+
+  const numbers = await page.evaluate(() => {
+    const results = [];
+    document.querySelectorAll('td, th').forEach(cell => {
+      const text = cell.innerText.trim();
+      if (/^-?\d+(\.\d+)?$/.test(text)) {
+        results.push(parseFloat(text));
+      }
+    });
+    return results;
+  });
 
   const pageSum = numbers.reduce((acc, n) => acc + n, 0);
-  console.log(`  Seed ${seed}: found ${numbers.length} numbers, sum = ${pageSum}`);
+  console.log(`  Seed ${seed}: ${numbers.length} numbers, page sum = ${pageSum}`);
   return pageSum;
 }
 
 (async () => {
-  const browser = await chromium.launch();
-  const page = await browser.newPage();
+  console.log('Launching Chromium...');
+  const browser = await chromium.launch({
+    args: ['--no-sandbox', '--disable-setuid-sandbox']
+  });
+  const page = await (await browser.newContext()).newPage();
 
   let totalSum = 0;
-
   for (const seed of SEEDS) {
-    const s = await scrapePageSum(page, seed);
-    totalSum += s;
+    totalSum += await scrapePageSum(page, seed);
   }
 
   await browser.close();
 
-  console.log('');
-  console.log('==========================================');
+  console.log('\n==========================================');
   console.log(`TOTAL SUM ACROSS ALL PAGES: ${totalSum}`);
   console.log('==========================================');
 })();
